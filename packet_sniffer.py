@@ -18,6 +18,10 @@ MIN_SAMPLES = 8
 CV_THRESHOLD = 0.15   # lower = more regular
 IGNORE = {"local", "arpa"}  # tune this: add your own noisy domains
 
+# Tracks the arp inconsistencys
+ip_to_mac: dict[str, str] = {}
+GATEWAY_IP = "192.168.1.1"  # set to yours
+
 
 class PacketSniffer:
     interface: str
@@ -88,3 +92,33 @@ class PacketSniffer:
                 detail=f"{query_name} queried every ~{avg:.1f}s (cv={cv:.2f})",
                 context={"samples": len(ts), "interval_avg": round(avg, 2)},
             ), key=f"beacon:{src}:{query_name}")
+
+    def check_arp(pkt):
+        """Method to check for arp checks"""
+
+        # Stores the current arp packet
+        arp = pkt[ARP]
+
+        # Checks for if there is a actual arp probe
+        if arp.psrc == "0.0.0.0":      # ARP probe, not a claim
+            return
+
+        # Stores the ip and the mac address
+        ip, mac = arp.psrc, arp.hwsrc.lower()
+
+        # Stores the ip to mac
+        known = ip_to_mac.get(ip)
+
+        # Checks if it is not known
+        if known is None:
+            ip_to_mac[ip] = mac        # trust-on-first-use baseline
+            return
+
+        # Checks if the mac address does not match
+        if known != mac:
+            sev = "high" if ip == GATEWAY_IP else "medium"
+            alert.emit(alert.Alert(
+                kind="arp_inconsistency", severity=sev, src=mac,
+                detail=f"{ip} changed from {known} to {mac}",
+                context={"op": "reply" if arp.op == 2 else "request"},
+            ), key=f"arp:{ip}:{mac}")
