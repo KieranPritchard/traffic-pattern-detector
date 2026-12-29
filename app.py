@@ -74,7 +74,7 @@ def main():
     sniff(
         iface=chosen_interface, 
         prn=handle, 
-        store=False
+        store=False,
         filter=bpf_filter
     )  # store=False keeps memory flat
 
