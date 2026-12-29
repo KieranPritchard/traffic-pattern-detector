@@ -65,7 +65,7 @@ class PacketSniffer:
     @staticmethod
     def track_dns_query(pkt):
         # Stores the query name
-        query_name = pkt[DNSQR].qname.decode().rstrip(".").lowercase()
+        query_name = pkt[DNSQR].qname.decode().rstrip(".").lower()
         if query_name.rsplit(".", 1)[-1] in IGNORE:
             return
 
