@@ -2,7 +2,6 @@ from scapy.all import sniff, ARP, DNS, DNSQR, TCP, Raw, packet
 from collections import defaultdict, deque
 from statistics import mean, pstdev
 import re
-import alert
 
 # Credential patterns for the check credential method
 CRED_PATTERNS = [
@@ -51,14 +50,16 @@ class PacketSniffer:
             # Checks if there is a message 
             if m:
                 secret = m.group(1)
-                alert.Alert.emit(alert.Alert(
-                    kind="plaintext_credentials", severity="high",
-                    src=pkt["IP"].src,
-                    detail=f"{label} sent unencrypted",
-                    # redact: log just enough to prove it, not the secret itself
-                    context={"dst": pkt["IP"].dst, "port": dport,
-                            "hint": f"{secret[:1].decode(errors='ignore')}*** ({len(secret)} chars)"},
-                ), key=f"cred:{pkt['IP'].src}:{pkt['IP'].dst}:{label}")
+                # redact: log just enough to prove it, not the secret itself
+                context = {
+                    "dst": pkt["IP"].dst,
+                    "port": dport,
+                    "hint": f"{secret[:1].decode(errors='ignore')}*** ({len(secret)} chars)",
+                }
+                print(
+                    f"Kind: plaintext_credentials, Severity: high, Source: {pkt['IP'].src}, "
+                    f"Details: {label} sent unencrypted, Context: {context}"
+                )
 
     def track_dns_query(pkt):
         # Stores the query name
@@ -87,11 +88,7 @@ class PacketSniffer:
         # Calculates the gaps vs the average
         cv = pstdev(gaps) / avg
         if cv < CV_THRESHOLD:
-            alert.emit(alert.Alert(
-                kind="dns_beaconing", severity="medium", src=src,
-                detail=f"{query_name} queried every ~{avg:.1f}s (cv={cv:.2f})",
-                context={"samples": len(ts), "interval_avg": round(avg, 2)},
-            ), key=f"beacon:{src}:{query_name}")
+            print(f"Kind: dns beaconing, Severity: Medium, Source: {src}, Details {query_name} queried every ~{avg:.1f}s (cv={cv:.2f}, Context: samples: {len(ts)}, interval_avg: {round(avg, 2)}")
 
     def check_arp(pkt):
         """Method to check for arp checks"""
@@ -117,8 +114,8 @@ class PacketSniffer:
         # Checks if the mac address does not match
         if known != mac:
             sev = "high" if ip == GATEWAY_IP else "medium"
-            alert.emit(alert.Alert(
-                kind="arp_inconsistency", severity=sev, src=mac,
-                detail=f"{ip} changed from {known} to {mac}",
-                context={"op": "reply" if arp.op == 2 else "request"},
-            ), key=f"arp:{ip}:{mac}")
+            op = "reply" if arp.op == 2 else "request"
+            print(
+                f"Kind: arp_inconsistency, Severity: {sev}, Source: {mac}, "
+                f"Details: {ip} changed from {known} to {mac}, Context: op={op}"
+            )
