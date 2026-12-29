@@ -29,6 +29,7 @@ class PacketSniffer:
         self.interface = interface
         pass
 
+    @staticmethod
     def check_plaintext(pkt: packet):
         """Method to check for plain text credentials"""
 
@@ -61,6 +62,7 @@ class PacketSniffer:
                     f"Details: {label} sent unencrypted, Context: {context}"
                 )
 
+    @staticmethod
     def track_dns_query(pkt):
         # Stores the query name
         query_name = pkt[DNSQR].qname.decode().rstrip(".").lowercase()
@@ -90,6 +92,7 @@ class PacketSniffer:
         if cv < CV_THRESHOLD:
             print(f"Kind: dns beaconing, Severity: Medium, Source: {src}, Details {query_name} queried every ~{avg:.1f}s (cv={cv:.2f}, Context: samples: {len(ts)}, interval_avg: {round(avg, 2)}")
 
+    @staticmethod
     def check_arp(pkt):
         """Method to check for arp checks"""
 
