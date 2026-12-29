@@ -5,6 +5,9 @@ import ifaddr
 # Creates a global packet sniffer instance
 sniffer = PacketSniffer
 
+# Filter string for the sniff function
+bpf_filter = "arp or port 53 or (tcp and (port 21 or port 80 or port 8080))"
+
 def handle(pkt:packet):
     """Hander function for the 'sniff' function"""
     # Checks if the packet has an ip layer and not ip version 6
@@ -68,7 +71,12 @@ def main():
         chosen_interface = usable_adapters[choice]
         break
 
-    sniff(iface=chosen_interface, prn=handle, store=False)  # store=False keeps memory flat
+    sniff(
+        iface=chosen_interface, 
+        prn=handle, 
+        store=False
+        filter=bpf_filter
+    )  # store=False keeps memory flat
 
 if __name__ == "__main__":
     main()
