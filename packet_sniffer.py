@@ -1,4 +1,4 @@
-from scapy.all import sniff, ARP, DNS, DNSQR, TCP, Raw, packet
+from scapy.all import ARP, IP, DNSQR, TCP, Raw, packet
 from collections import defaultdict, deque
 from statistics import mean, pstdev
 import re
@@ -33,6 +33,13 @@ class PacketSniffer:
     def check_plaintext(pkt: packet):
         """Method to check for plain text credentials"""
 
+        # Guards against missing layers
+        if not pkt.haslayer(IP):
+            return
+
+        if not pkt.haslayer(TCP):
+            return
+
         # Extracts the destination port
         dport = pkt[TCP].dport
 
@@ -64,6 +71,13 @@ class PacketSniffer:
 
     @staticmethod
     def track_dns_query(pkt):
+        # Guards against missing layers
+        if not pkt.haslayer(IP):
+            return
+
+        if not pkt.haslayer(DNSQR):
+            return
+
         # Stores the query name
         query_name = pkt[DNSQR].qname.decode().rstrip(".").lower()
         if query_name.rsplit(".", 1)[-1] in IGNORE:
@@ -95,6 +109,13 @@ class PacketSniffer:
     @staticmethod
     def check_arp(pkt):
         """Method to check for arp checks"""
+
+        # Guards against missing layers
+        if not pkt.haslayer(IP):
+            return
+
+        if not pkt.haslayer(ARP):
+            return
 
         # Stores the current arp packet
         arp = pkt[ARP]
