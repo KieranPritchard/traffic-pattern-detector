@@ -1,20 +1,14 @@
-from scapy.all import sniff, ARP, DNS, DNSQR, TCP, IP, Raw, packet, IPv6
+from collections import deque
+from scapy.all import sniff, ARP, DNS, DNSQR, TCP, Raw, packet
 from packet_sniffer import PacketSniffer
 import ifaddr
-
-# Creates a global packet sniffer instance
-sniffer = PacketSniffer
 
 # Filter string for the sniff function
 bpf_filter = "arp or port 53 or (tcp and (port 21 or port 80 or port 8080))"
 
-def handle(pkt:packet):
+def handle(sniffer: PacketSniffer, pkt: packet):
     """Hander function for the 'sniff' function"""
-    # Checks if the packet has an ip layer and not ip version 6
-    if not pkt.haslayer(IP) and not pkt.haslayer(IPv6):
-        return
-
-    # Dispatches the packets to the correct error
+    # Dispatches the packets to the correct check
     if pkt.haslayer(ARP):
         sniffer.check_arp(pkt)
     if pkt.haslayer(DNS) and pkt.haslayer(DNSQR) and pkt[DNS].qr == 0:
@@ -71,9 +65,12 @@ def main():
         chosen_interface = usable_adapters[choice]
         break
 
+    # Keeps only the most recent alerts in memory
+    sniffer = PacketSniffer(chosen_interface, logs=deque(maxlen=1000))
+
     sniff(
         iface=chosen_interface, 
-        prn=handle, 
+        prn=lambda pkt: handle(sniffer, pkt), 
         store=False,
         filter=bpf_filter
     )  # store=False keeps memory flat
